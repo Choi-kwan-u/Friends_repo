@@ -813,7 +813,7 @@ public class GameScreen extends Screen {
             updateBallMovement();
 
             this.annihilator.update();
-            this.enemyShipFormation.update();
+            this.enemyShipFormation.update(this.ship.getPositionY());
 			this.enemyShipFormation.shoot(this.bullets, this.ship);
         }
 

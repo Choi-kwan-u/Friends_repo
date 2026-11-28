@@ -93,6 +93,13 @@ public class EnemyShipFormation implements Iterable<EnemyShip> {
      * would jump far enough in one step to read as a teleport.
      */
     private static final int MAX_STEP = 16;
+    /** Movement limits for the final enemies. */
+    private static final int TWO_ENEMY_MAX_STEP = 12;
+    private static final int LAST_ENEMY_MAX_STEP = 10;
+
+    /** Movement limit when enemies approach the player. */
+    private static final int DANGER_DISTANCE = 50;
+    private static final int DANGER_MAX_STEP = 8;
     /**
      * The movementSpeed a full formation has on the opening stage, which is
      * the pace the patterns were tuned at. The step is anchored to it so
@@ -154,6 +161,8 @@ private int getBulletSpeed() {
 }
 	/** Actual occupied cells at the start, independent of grid capacity. */
 	private int initialShipCount;
+    /** Whether the formation is close to the player. */
+    private boolean nearPlayer;
 
 	/** Directions the formation can move. */
 	private enum Direction {
@@ -375,7 +384,22 @@ private int getBulletSpeed() {
     private int scaledStep(final int baseStep) {
         int scaled = baseStep * REFERENCE_SPEED
                 / Math.max(1, this.movementSpeed);
-        return Math.max(1, Math.min(MAX_STEP, scaled));
+
+        int maxStep = MAX_STEP;
+
+        // Limit excessive speed near the end of a wave.
+        if (this.shipCount == 1 && this.initialShipCount > 1) {
+            maxStep = LAST_ENEMY_MAX_STEP;
+        } else if (this.shipCount == 2 && this.initialShipCount > 2) {
+            maxStep = TWO_ENEMY_MAX_STEP;
+        }
+
+        // Apply a stricter limit near the player.
+        if (this.nearPlayer) {
+            maxStep = Math.min(maxStep, DANGER_MAX_STEP);
+        }
+
+        return Math.max(1, Math.min(maxStep, scaled));
     }
 
     /**
@@ -508,7 +532,11 @@ private int getBulletSpeed() {
 	/**
 	 * Updates the position of the ships.
 	 */
-	public final void update() {
+    public final void update() {
+        update(Integer.MAX_VALUE);
+    }
+
+    public final void update(final int playerY) {
 		if(this.shootingCooldown == null) {
 			this.shootingCooldown = Core.getVariableCooldown(shootingInterval,
 					shootingVariance);
@@ -520,6 +548,10 @@ private int getBulletSpeed() {
 		if (this.initialShipCount == 0)
 			return;
 		cleanUp();
+        // Check the vertical gap between the formation and the player.
+        this.nearPlayer = this.shipCount > 0
+                && (long) playerY - (this.positionY + this.height)
+                <= DANGER_DISTANCE;
 
 		double remainingProportion = (double) this.shipCount
 				/ this.initialShipCount;

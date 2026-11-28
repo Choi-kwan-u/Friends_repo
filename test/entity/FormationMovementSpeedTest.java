@@ -37,14 +37,17 @@ public final class FormationMovementSpeedTest {
 			throw new AssertionError(message);
 	}
 
-	public static void main(final String[] args) throws Exception {
-		checkOpeningStageKeepsThePaceItHasToday();
-		checkStageSettingChangesThePace();
-		checkFormationSpeedsUpAsEnemiesAreDefeated();
-		checkPaceIsCapped();
+    public static void main(final String[] args) throws Exception {
+        checkOpeningStageKeepsThePaceItHasToday();
+        checkStageSettingChangesThePace();
+        checkFormationSpeedsUpAsEnemiesAreDefeated();
+        checkPaceIsCapped();
 
-		System.out.println("Formation movement speed checks passed.");
-	}
+        checkLateWaveSpeedLimits();
+        checkDangerZoneSpeedLimit();
+
+        System.out.println("Formation movement speed checks passed.");
+    }
 
 	/**
 	 * The anchor. Making the pattern obey the settings must not change how
@@ -80,7 +83,7 @@ public final class FormationMovementSpeedTest {
 			throws Exception {
 		double full = pace(60, 0);
 		double half = pace(60, 50);
-		double nearlyCleared = pace(60, 90);
+		double nearlyCleared = pace(60, 80);
 
 		check(full < half && half < nearlyCleared,
 				"The pace rises as enemies are defeated (" + full + " < "
@@ -92,11 +95,93 @@ public final class FormationMovementSpeedTest {
 
 	/** A nearly cleared formation must not jump across the screen. */
 	private static void checkPaceIsCapped() throws Exception {
-		double fastest = pace(20, 90);
+		double fastest = pace(20, 80);
 		check(fastest <= MAXIMUM_PACE,
 				"The pace stays within its cap of " + MAXIMUM_PACE
 						+ " px/frame (measured " + fastest + ")");
 	}
+    /** Checks movement limits for the final enemies. */
+    private static void checkLateWaveSpeedLimits() throws Exception {
+        EnemyShipFormation formation = formation(60);
+
+        leaveEnemies(formation, 4);
+        formation.update();
+        check(readStep(formation) == 16,
+                "Normal acceleration must be preserved.");
+
+        leaveEnemies(formation, 2);
+        formation.update();
+        check(readStep(formation) == 12,
+                "Two remaining enemies must have a maximum step of 12.");
+
+        leaveEnemies(formation, 1);
+        formation.update();
+        check(readStep(formation) == 10,
+                "The last enemy must have a maximum step of 10.");
+    }
+
+    /** Checks slowdown and recovery near the player. */
+    private static void checkDangerZoneSpeedLimit() throws Exception {
+        EnemyShipFormation formation = formation(60);
+
+        leaveEnemies(formation, 4);
+
+        updateAtGap(formation, 51);
+        check(readStep(formation) == 16,
+                "Normal speed must be preserved outside the danger zone.");
+
+        updateAtGap(formation, 50);
+        check(readStep(formation) == 8,
+                "Movement must be limited inside the danger zone.");
+
+        updateAtGap(formation, 51);
+        check(readStep(formation) == 16,
+                "Normal speed must recover outside the danger zone.");
+
+        leaveEnemies(formation, 1);
+
+        updateAtGap(formation, 50);
+        check(readStep(formation) == 8,
+                "Danger zone limit must also apply to the last enemy.");
+
+        updateAtGap(formation, 51);
+        check(readStep(formation) == 10,
+                "The last enemy must recover its late-wave speed.");
+    }
+
+    private static void leaveEnemies(
+            final EnemyShipFormation formation, final int remaining) {
+        for (EnemyShip ship : formation) {
+            if (formation.getRemainingCount() <= remaining)
+                break;
+
+            if (!ship.isDestroyed())
+                formation.destroy(ship);
+        }
+    }
+
+    private static void updateAtGap(
+            final EnemyShipFormation formation, final int gap) {
+        int bottom = Integer.MIN_VALUE;
+
+        for (EnemyShip ship : formation) {
+            if (!ship.isDestroyed()) {
+                bottom = Math.max(bottom,
+                        ship.getPositionY() + ship.getHeight());
+            }
+        }
+
+        formation.update(bottom + gap);
+    }
+
+    private static int readStep(final EnemyShipFormation formation)
+            throws Exception {
+        java.lang.reflect.Method method = EnemyShipFormation.class
+                .getDeclaredMethod("scaledStep", int.class);
+
+        method.setAccessible(true);
+        return (Integer) method.invoke(formation, 4);
+    }
 
 	/**
 	 * Measures how far the formation travels per frame, averaged over a
