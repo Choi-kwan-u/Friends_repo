@@ -1,3 +1,4 @@
+
 name: Java 17 Gradle build
 
 on:
@@ -80,15 +81,16 @@ jobs:
 
   deploy-web:
     name: Deploy web build (GitHub Pages)
-    # Runs only after every build/test job passes on a main push.
+    # Runs after all build/test jobs pass on a main push or manual run.
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pages: write
       id-token: write
+      actions: read
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -140,8 +142,18 @@ jobs:
 
       - uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: site
+
+      - name: List workflow artifacts
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts --jq '.artifacts[] | [.name, .size_in_bytes, .created_at]'
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
