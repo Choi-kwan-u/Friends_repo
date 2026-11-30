@@ -1,9 +1,9 @@
 package entity;
 
 public enum BulletType {
-    NORMAL(-6, 1,0),
-    RAPID(-6,2,100),
-    MULTI(-6,3,0);
+    NORMAL(-8, 1,0),
+    RAPID(-8,2,100),
+    MULTI(-8,3,0);
 
     private final int speed;
     private final int shotCount;
